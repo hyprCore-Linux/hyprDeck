@@ -1,0 +1,18 @@
+# hyprDeck handheld gaming extras — appended onto the base install-list, if any
+# @manifest-format: 1
+#
+# Desktop profile installs these after the hyprCore and base packages.
+# steam-installer and gamescope are Debian contrib packages. hyprCore already
+# enables contrib, non-free-firmware; hyprDeck also enables i386 on the live ISO.
+
+# --- desktop ---
+steam-installer # Steam client installer (contrib; needs i386)
+gamescope # Valve micro-compositor for the Steam session and nested game windows
+gamemode # GameMode CPU/IO governor helper
+mangohud # Vulkan/OpenGL overlay for FPS and frame times
+mesa-vulkan-drivers # RADV Vulkan for AMD RDNA 3.5
+mesa-vulkan-drivers:i386 # 32-bit RADV for Steam titles
+firmware-amd-graphics # AMD GPU and NPU firmware for Legion Go 2 and ROG Flow Z13
+firmware-mediatek # MT7925 (Z13) and MT7922 (Legion Go 2) Wi-Fi/Bluetooth
+firmware-cirrus # Cirrus Logic speaker amplifiers on the ROG Flow Z13
+firmware-misc-nonfree # Extra non-free firmware blobs used by handheld devices
