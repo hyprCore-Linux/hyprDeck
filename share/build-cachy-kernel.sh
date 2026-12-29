@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Build hyprDeck CachyOS-patched Linux 7.4 kernel debs for x86-64-v3.
 # Output stays under /var/tmp; nothing is written into the git checkout.
+# hyprDeck/build.sh runs this automatically. Existing debs are reused when
+# they match this recipe, unless HYPRDECK_KERNEL_FORCE=1.
 #
 #   share/build-cachy-kernel.sh
 #   HYPRDECK_KERNEL_DEB_DIR=/var/tmp/hyprdeck-kernel share/build-cachy-kernel.sh
@@ -16,6 +18,7 @@ PATCH_BASE="https://raw.githubusercontent.com/CachyOS/kernel-patches/master/7.4"
 CACHY_URL="https://github.com/CachyOS/linux/releases/download/${CACHY_TAG}/${CACHY_TAG}.tar.gz"
 VANILLA_URL="https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-${KERNEL_VER}.tar.xz"
 DEBIAN_CONFIG="${HYPRDECK_DEBIAN_CONFIG:-/boot/config-7.3.10+deb14-amd64}"
+STAMP="$DEB_DIR/recipe"
 
 _info() { echo "build-cachy-kernel: $*"; }
 _die() { echo "build-cachy-kernel: $*" >&2; exit 1; }
@@ -23,6 +26,27 @@ _die() { echo "build-cachy-kernel: $*" >&2; exit 1; }
 need_cmd() {
 	command -v "$1" >/dev/null 2>&1 || _die "missing command: $1"
 }
+
+_recipe() {
+	printf '%s\n' \
+		"KERNEL_VER=$KERNEL_VER" \
+		"CACHY_TAG=$CACHY_TAG" \
+		"LOCALVERSION=$LOCALVERSION" \
+		"DEBIAN_CONFIG=$DEBIAN_CONFIG"
+}
+
+_have_debs() {
+	ls "$DEB_DIR"/linux-image-*.deb >/dev/null 2>&1 \
+		&& ls "$DEB_DIR"/linux-headers-*.deb >/dev/null 2>&1
+}
+
+mkdir -p "$DEB_DIR"
+if [[ "${HYPRDECK_KERNEL_FORCE:-0}" != 1 ]] && _have_debs && [[ -f "$STAMP" ]] \
+	&& cmp -s <(_recipe) "$STAMP"; then
+	_info "reusing kernel debs in $DEB_DIR"
+	ls -lh "$DEB_DIR"/linux-image-*.deb "$DEB_DIR"/linux-headers-*.deb
+	exit 0
+fi
 
 need_cmd curl
 need_cmd make
@@ -36,7 +60,7 @@ need_cmd pahole
 need_cmd rsync
 need_cmd dpkg-buildpackage
 
-mkdir -p "$WORK" "$DEB_DIR"
+mkdir -p "$WORK"
 cd "$WORK"
 
 if [[ ! -f "${CACHY_TAG}.tar.gz" ]]; then
@@ -112,5 +136,6 @@ shopt -u nullglob
 
 rm -f "$DEB_DIR"/linux-image-*.deb "$DEB_DIR"/linux-headers-*.deb
 cp -a "${debs[@]}" "$DEB_DIR/"
+_recipe >"$STAMP"
 _info "wrote:"
 ls -lh "$DEB_DIR"/linux-image-*.deb "$DEB_DIR"/linux-headers-*.deb

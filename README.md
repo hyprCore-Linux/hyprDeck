@@ -23,9 +23,10 @@ hyprCore reads its customizations from one *personalize* directory, which it lay
 
 `build.sh` does the following:
 
-1. Copies the base, if there is one, to `/var/tmp/hyprdeck-personalize-$USER`.
-2. Merges hyprDeck over that copy. The base itself is never modified.
-3. Sets `HYPRCORE_PERSONALIZE` to the merged directory and runs `hyprCore/build.sh`.
+1. Builds the CachyOS-patched kernel packages if they are missing or out of date.
+2. Copies the base, if there is one, to `/var/tmp/hyprdeck-personalize-$USER`.
+3. Merges hyprDeck over that copy. The base itself is never modified.
+4. Sets `HYPRCORE_PERSONALIZE` to the merged directory and runs `hyprCore/build.sh`.
 
 With no base, hyprCore's defaults fill in everything hyprDeck doesn't set.
 
@@ -39,15 +40,7 @@ git clone https://github.com/hyprCore-Linux/hyprDeck.git
 cd hyprDeck
 ```
 
-Build the kernel packages once. A full ISO build stops if they're missing.
-
-```bash
-share/build-cachy-kernel.sh
-```
-
-The kernel script starts from a Debian kernel config in `/boot`. If its default isn't on your machine, set `HYPRDECK_DEBIAN_CONFIG` to one that is.
-
-Then build the ISO:
+Then build the ISO. A full build compiles the CachyOS-patched kernel first when the packages in `/var/tmp/hyprdeck-kernel` are missing or no longer match this tree's kernel recipe:
 
 ```bash
 # On hyprCore directly
@@ -57,21 +50,23 @@ Then build the ISO:
 ./build.sh --base ../OtherOS/personalize
 ```
 
-The finished ISO is saved as `~/hyprdeck.iso`. live-build needs `sudo`.
+The kernel build starts from a Debian kernel config in `/boot`. If its default isn't on your machine, set `HYPRDECK_DEBIAN_CONFIG` to one that is. The finished ISO is saved as `~/hyprdeck.iso`. live-build needs `sudo`.
 
 ### Options
 
 | Option | Effect |
 |--------|--------|
 | `--base DIR` | Build on top of this personalize directory |
-| `--lists-only` | Generate the package lists and stop. Doesn't need the kernel packages |
+| `--lists-only` | Generate the package lists and stop. Doesn't build the kernel packages |
 | `--clean` | Also delete the apt package cache before building |
+| `--rebuild-kernel` | Rebuild the kernel packages even if current ones are already present |
 | `--help` | Show usage |
 
 | Variable | Effect |
 |----------|--------|
 | `HYPRCORE_PERSONALIZE` | Used as the base when `--base` isn't given |
 | `HYPRDECK_KERNEL_DEB_DIR` | Where the kernel packages are kept (default `/var/tmp/hyprdeck-kernel`) |
+| `HYPRDECK_DEBIAN_CONFIG` | Debian kernel config used for the CachyOS-patched build |
 
 ## Using another OS as the base
 
@@ -108,8 +103,8 @@ These apply to the installer's **Desktop** profile:
 
 | Path | Contents |
 |------|----------|
-| `build.sh` | Merges the layers and starts the hyprCore build |
+| `build.sh` | Builds the kernel if needed, merges the layers, and starts the hyprCore build |
 | `share/merge-personalize-layers.sh` | The merge rules |
-| `share/build-cachy-kernel.sh` | Builds the kernel packages |
+| `share/build-cachy-kernel.sh` | Builds the kernel packages. `build.sh` runs this automatically |
 | `personalize/` | Packages, install scripts, branding, metadata, and GRUB settings |
 | `configs/` | Hyprland game rules and the default user picture |
