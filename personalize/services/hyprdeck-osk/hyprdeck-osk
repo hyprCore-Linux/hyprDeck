@@ -1,0 +1,226 @@
+#!/usr/bin/python3
+"""Show an on-screen keyboard when no physical keyboard is plugged in."""
+from __future__ import annotations
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+try:
+    import evdev
+    from evdev import ecodes
+except ImportError:  # pragma: no cover - live ISO always ships python3-evdev
+    evdev = None
+    ecodes = None
+
+_IGNORE_NAME = re.compile(
+    r"ydotool|squeekboard|onboard|wvkbd|virtual|uinput|"
+    r"power button|sleep button|video bus|lid switch|pc speaker",
+    re.I,
+)
+_POLL_SEC = 1.5
+_OSK_PROCS = ("squeekboard", "onboard")
+
+
+def _log(msg: str) -> None:
+    print(f"[hyprdeck-osk] {msg}", flush=True)
+
+
+def has_physical_keyboard() -> bool:
+    """True when a real keyboard with letter keys is present."""
+    if evdev is None:
+        return _has_keyboard_sysfs()
+    for path in evdev.list_devices():
+        try:
+            dev = evdev.InputDevice(path)
+        except OSError:
+            continue
+        try:
+            if _IGNORE_NAME.search(dev.name or ""):
+                continue
+            keys = dev.capabilities().get(ecodes.EV_KEY, [])
+            if (
+                ecodes.KEY_A in keys
+                and ecodes.KEY_Z in keys
+                and ecodes.KEY_ENTER in keys
+                and ecodes.KEY_SPACE in keys
+            ):
+                return True
+        finally:
+            dev.close()
+    return False
+
+
+def _has_keyboard_sysfs() -> bool:
+    root = Path("/sys/class/input")
+    if not root.is_dir():
+        return False
+    for node in root.glob("input*"):
+        name_path = node / "name"
+        try:
+            name = name_path.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        if _IGNORE_NAME.search(name):
+            continue
+        if "keyboard" in name.casefold():
+            return True
+    return False
+
+
+def _running(name: str) -> bool:
+    try:
+        subprocess.check_call(
+            ["pgrep", "-x", name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return True
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
+
+def _stop_osk() -> None:
+    for name in _OSK_PROCS:
+        subprocess.run(
+            ["pkill", "-x", name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def _gsettings(schema: str, key: str, value: str) -> None:
+    subprocess.run(
+        ["gsettings", "set", schema, key, value],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def _ensure_squeekboard_settings() -> None:
+    _gsettings("org.gnome.desktop.a11y.applications", "screen-keyboard-enabled", "true")
+    current = subprocess.run(
+        ["gsettings", "get", "org.gnome.desktop.input-sources", "sources"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if current.returncode == 0 and current.stdout.strip() in {"@a(ss) []", "[]", ""}:
+        _gsettings("org.gnome.desktop.input-sources", "sources", "[('xkb', 'us')]")
+
+
+def _ensure_onboard_settings() -> None:
+    _gsettings("org.onboard", "start-minimized", "true")
+    _gsettings("org.onboard", "show-status-icon", "false")
+    _gsettings("org.onboard.auto-show", "enabled", "true")
+    _gsettings("org.onboard.auto-show", "keyboard-device-detection-enabled", "true")
+    _gsettings(
+        "org.onboard.auto-show",
+        "keyboard-device-detection-exceptions",
+        "['ydotoold virtual device', 'squeekboard', 'Onboard']",
+    )
+    _gsettings("org.onboard.window", "docking-enabled", "true")
+    _gsettings("org.onboard.window", "docking-edge", "bottom")
+
+
+def _start_at_spi() -> None:
+    for launcher in (
+        "/usr/libexec/at-spi-bus-launcher",
+        "/usr/lib/at-spi2-core/at-spi-bus-launcher",
+    ):
+        if os.access(launcher, os.X_OK):
+            subprocess.Popen(
+                [launcher, "--launch-immediately"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return
+
+
+def _start_squeekboard() -> None:
+    if _running("squeekboard") or not os.access("/usr/bin/squeekboard", os.X_OK):
+        return
+    _ensure_squeekboard_settings()
+    subprocess.Popen(
+        ["/usr/bin/squeekboard"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    _log("started squeekboard")
+
+
+def _start_onboard() -> None:
+    if _running("onboard") or not os.access("/usr/bin/onboard", os.X_OK):
+        return
+    _start_at_spi()
+    _ensure_onboard_settings()
+    env = os.environ.copy()
+    env.setdefault("GTK_MODULES", "gail:atk-bridge")
+    subprocess.Popen(
+        ["/usr/bin/onboard"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        start_new_session=True,
+    )
+    _log("started onboard")
+
+
+def _watch(start_osk) -> int:
+    stop = False
+
+    def _handle(_sig, _frame) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, _handle)
+    signal.signal(signal.SIGINT, _handle)
+    last = None
+    while not stop:
+        present = has_physical_keyboard()
+        if present != last:
+            if present:
+                _stop_osk()
+                _gsettings(
+                    "org.gnome.desktop.a11y.applications",
+                    "screen-keyboard-enabled",
+                    "false",
+                )
+                _log("physical keyboard present; on-screen keyboard off")
+            else:
+                start_osk()
+                _log("no physical keyboard; on-screen keyboard ready")
+            last = present
+        elif not present:
+            start_osk()
+        time.sleep(_POLL_SEC)
+    _stop_osk()
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    cmd = argv[1] if len(argv) > 1 else "has-keyboard"
+    if cmd in {"has-keyboard", "status"}:
+        present = has_physical_keyboard()
+        print("keyboard" if present else "none")
+        return 0 if present else 1
+    if cmd == "watch-hyprland":
+        return _watch(_start_squeekboard)
+    if cmd == "watch-greeter":
+        return _watch(_start_onboard)
+    print(
+        "usage: hyprdeck-osk has-keyboard|watch-hyprland|watch-greeter",
+        file=sys.stderr,
+    )
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

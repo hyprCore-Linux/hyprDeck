@@ -1,6 +1,6 @@
 # hyprDeck
 
-hyprDeck is a handheld gaming layer for [hyprCore](https://github.com/hyprCore-Linux/hyprCore), a Debian 13 (trixie) and Hyprland live ISO builder. It adds Steam, gamescope, a CachyOS-patched kernel, and its own branding.
+hyprDeck is a handheld gaming layer for [hyprCore](https://github.com/hyprCore-Linux/hyprCore), a Debian 13 (trixie) and Hyprland live ISO builder. It adds Steam, a CachyOS-patched kernel, an on-screen keyboard, and its own branding.
 
 It isn't a standalone distro and has no ISO builder of its own. You build it on top of either:
 
@@ -90,12 +90,13 @@ NVIDIA install scripts, drivers, and settings from the base are removed, because
 
 ## What hyprDeck adds
 
-These apply to the installer's **Desktop** profile:
+The on-screen keyboard ships on the live ISO. The rest apply to the installer's **Desktop** profile:
 
 - **Gaming packages:** Steam, gamescope, GameMode, MangoHud, and 64-bit and 32-bit AMD Vulkan drivers.
 - **Handheld firmware:** AMD graphics, MediaTek Wi-Fi and Bluetooth, and Cirrus Logic speaker amplifiers.
 - **Kernel:** a CachyOS-patched build for x86-64-v3 CPUs, installed beside Debian's kernel so you can still boot that one.
-- **Steam session:** "hyprDeck (Steam)" on the login screen opens Steam Big Picture in gamescope. Hyprland stays the default, and autologin is turned off so you can choose.
+- **Hyprland session:** LightDM signs in to Hyprland only. Steam runs as a normal window on that desktop.
+- **On-screen keyboard:** if no physical keyboard is plugged in, LightDM and Hyprland show a virtual keyboard when a text field is focused.
 - **Hyprland game rules:** variable refresh rate in fullscreen, tearing for games, and no idle timeout while playing fullscreen.
 - **`hyprdeck-gamescope`:** runs a single game inside gamescope. Use it as a Steam launch option: `hyprdeck-gamescope -- %command%`.
 

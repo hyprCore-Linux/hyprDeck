@@ -193,7 +193,7 @@ _require_hyprdeck_gaming() {
 	if grep -q 'require("hyprdeck-gaming")' "$lua"; then
 		return 0
 	fi
-	printf '\n-- hyprDeck gaming defaults (VRR, tearing, Steam rules)\nrequire("hyprdeck-gaming")\n' >>"$lua"
+	printf '\n-- hyprDeck gaming defaults (VRR, tearing, Steam rules, on-screen keyboard)\nrequire("hyprdeck-gaming")\n' >>"$lua"
 	_info "hyprland.lua += require(\"hyprdeck-gaming\")"
 }
 

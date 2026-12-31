@@ -1,5 +1,6 @@
 -- hyprDeck Hyprland gaming defaults. Loaded by require("hyprdeck-gaming").
--- Desktop chrome stays in hyprland.lua; this file only adds game rules.
+-- Desktop chrome stays in hyprland.lua; this file adds game rules and the
+-- on-screen keyboard watcher.
 
 hl.config({
     general = {
@@ -46,3 +47,8 @@ hl.window_rule({
     immediate = true,
     idle_inhibit = "fullscreen",
 })
+
+-- On-screen keyboard when no physical keyboard is plugged in.
+hl.on("hyprland.start", function()
+    hl.exec_cmd("/usr/local/bin/hyprdeck-osk watch-hyprland")
+end)

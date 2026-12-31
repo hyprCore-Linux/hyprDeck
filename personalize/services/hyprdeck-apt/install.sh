@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Set up apt on the live ISO so Calamares can install steam-installer,
 # gamescope and mesa-vulkan-drivers:i386 during the Desktop profile.
+# gamescope stays available as a nested Steam launch wrapper, not a login session.
 set -euo pipefail
 
 NAME="${HYPRCORE_SERVICE_NAME:-hyprdeck-apt}"

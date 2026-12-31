@@ -1,13 +1,19 @@
 # hyprDeck handheld gaming extras — appended onto the base install-list, if any
 # @manifest-format: 1
 #
-# Desktop profile installs these after the hyprCore and base packages.
-# steam-installer and gamescope are Debian contrib packages. hyprCore already
-# enables contrib, non-free-firmware; hyprDeck also enables i386 on the live ISO.
+# Live packages ship on the ISO so LightDM and Hyprland can type without a
+# physical keyboard. Desktop packages install Steam and the gaming stack.
+
+# --- live ---
+squeekboard # Wayland on-screen keyboard; shows when a text field is focused
+onboard # X11 on-screen keyboard for the LightDM gtk greeter
+onboard-common # Onboard layouts and themes
+at-spi2-core # Accessibility bus so the greeter keyboard can follow text focus
+gsettings-desktop-schemas # screen-keyboard-enabled and input-source keys
 
 # --- desktop ---
 steam-installer # Steam client installer (contrib; needs i386)
-gamescope # Valve micro-compositor for the Steam session and nested game windows
+gamescope # Nested micro-compositor for stubborn Steam titles
 gamemode # GameMode CPU/IO governor helper
 mangohud # Vulkan/OpenGL overlay for FPS and frame times
 mesa-vulkan-drivers # RADV Vulkan for AMD RDNA 3.5
